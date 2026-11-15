@@ -1,8 +1,9 @@
 import os
+from typing import Generator
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import sessionmaker, declarative_base, Session
 
 load_dotenv()
 
@@ -17,7 +18,7 @@ DATABASE_URL = URL.create(
 
 engine = create_engine(
     DATABASE_URL,
-    echo=True,
+    echo=False,
     pool_pre_ping=True
 )
 
@@ -30,7 +31,17 @@ SessionLocal = sessionmaker(
 Base = declarative_base()
 
 
-def test_db_connection():
+def get_db() -> Generator[Session, None, None]:
+    """FastAPI database session dependency."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def test_db_connection() -> bool:
+    """Verifies that the database engine can successfully connect and query."""
     with engine.connect() as connection:
         connection.execute(text("SELECT 1"))
         return True

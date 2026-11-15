@@ -42,7 +42,7 @@ def init_database():
     db: Session = SessionLocal()
     try:
         admin_username = os.getenv("INITIAL_ADMIN_USERNAME", "admin")
-        admin_email = os.getenv("INITIAL_ADMIN_EMAIL", "admin@pharmacy.local")
+        admin_email = os.getenv("INITIAL_ADMIN_EMAIL", "admin@pharmacy.com")
         admin_password = os.getenv("INITIAL_ADMIN_PASSWORD", "Admin@12345")
 
         existing_admin = db.query(User).filter(
