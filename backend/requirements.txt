@@ -8,6 +8,7 @@ python-multipart==0.0.33
 SQLAlchemy==2.1.8
 PyMySQL==1.2.4
 python-dotenv==1.2.4
+alembic==1.20.1
 
 # Security & Authentication (Python 3.13 compatible)
 bcrypt==5.0.0
