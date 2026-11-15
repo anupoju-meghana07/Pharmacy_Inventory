@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
 from app.schemas.user import UserLogin, Token, UserOut
+from app.schemas.common import MessageResponse
 from app.services.security import verify_password, create_access_token
 from app.services.auth_deps import get_current_user
 
@@ -60,6 +61,17 @@ def login_for_swagger(
         "access_token": token,
         "token_type": "bearer",
         "user": user
+    }
+
+
+@router.post("/logout", response_model=MessageResponse)
+def logout(
+    current_user: User = Depends(get_current_user)
+):
+    """Logs out current user, invalidating client session."""
+    return {
+        "message": f"Successfully logged out user '{current_user.username}'.",
+        "status": "success"
     }
 
 
