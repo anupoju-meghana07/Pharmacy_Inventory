@@ -1,0 +1,14 @@
+# FastAPI Framework & Server
+fastapi==0.163.0
+uvicorn==0.54.0
+pydantic==2.14.3
+python-multipart==0.0.33
+
+# Database & ORM
+SQLAlchemy==2.1.8
+PyMySQL==1.2.4
+python-dotenv==1.2.4
+
+# Security & Authentication (Python 3.13 compatible)
+bcrypt==5.0.0
+PyJWT==2.15.1
