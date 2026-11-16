@@ -4,8 +4,8 @@ import {
   getMedicineVelocity,
   getInventorySummary,
   getStockMovements,
-  getSalesCsvUrl,
-  getInventoryCsvUrl
+  downloadSalesCsv,
+  downloadInventoryCsv
 } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import StatCard from '../../components/common/StatCard';
@@ -50,6 +50,8 @@ export default function ReportsPage() {
   const [movementsPage, setMovementsPage] = useState(1);
   const [movementTypeFilter, setMovementTypeFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isExportingSales, setIsExportingSales] = useState(false);
+  const [isExportingInv, setIsExportingInv] = useState(false);
 
   const fetchReportsData = async () => {
     setIsLoading(true);
@@ -81,12 +83,46 @@ export default function ReportsPage() {
     fetchReportsData();
   }, [periodDays, movementsPage, movementTypeFilter]);
 
-  const handleDownloadSalesCsv = () => {
-    window.open(getSalesCsvUrl(), '_blank');
+  const handleDownloadSalesCsv = async () => {
+    try {
+      setIsExportingSales(true);
+      const data = await downloadSalesCsv();
+      const blob = new Blob([data], { type: 'text/csv;charset=utf-8;' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `sales_report_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      showToast('Sales CSV downloaded successfully.', 'success');
+    } catch {
+      showToast('Failed to generate sales CSV report.', 'error');
+    } finally {
+      setIsExportingSales(false);
+    }
   };
 
-  const handleDownloadInventoryCsv = () => {
-    window.open(getInventoryCsvUrl(), '_blank');
+  const handleDownloadInventoryCsv = async () => {
+    try {
+      setIsExportingInv(true);
+      const data = await downloadInventoryCsv();
+      const blob = new Blob([data], { type: 'text/csv;charset=utf-8;' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `inventory_report_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      showToast('Inventory CSV downloaded successfully.', 'success');
+    } catch {
+      showToast('Failed to generate inventory CSV report.', 'error');
+    } finally {
+      setIsExportingInv(false);
+    }
   };
 
   return (
@@ -124,18 +160,28 @@ export default function ReportsPage() {
 
           <button
             onClick={handleDownloadSalesCsv}
-            className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+            disabled={isExportingSales}
+            className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Sales CSV</span>
+            {isExportingSales ? (
+              <RefreshCw className="w-3.5 h-3.5 text-emerald-600 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+            )}
+            <span>{isExportingSales ? 'Exporting...' : 'Sales CSV'}</span>
           </button>
 
           <button
             onClick={handleDownloadInventoryCsv}
-            className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+            disabled={isExportingInv}
+            className="inline-flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-blue-600" />
-            <span>Inventory CSV</span>
+            {isExportingInv ? (
+              <RefreshCw className="w-3.5 h-3.5 text-blue-600 animate-spin" />
+            ) : (
+              <Download className="w-3.5 h-3.5 text-blue-600" />
+            )}
+            <span>{isExportingInv ? 'Exporting...' : 'Inventory CSV'}</span>
           </button>
         </div>
       </div>

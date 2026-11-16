@@ -249,6 +249,24 @@ export const getMedicineVelocity = async (limit = 10) => {
   return response.data;
 };
 
+export const downloadSalesCsv = async (startDate, endDate) => {
+  const params = {};
+  if (startDate) params.start_date = startDate;
+  if (endDate) params.end_date = endDate;
+  const response = await api.get('/api/reports/export/sales-csv', {
+    params,
+    responseType: 'blob',
+  });
+  return response.data;
+};
+
+export const downloadInventoryCsv = async () => {
+  const response = await api.get('/api/reports/export/inventory-csv', {
+    responseType: 'blob',
+  });
+  return response.data;
+};
+
 export const getSalesCsvUrl = () => `${API_BASE_URL}/api/reports/export/sales-csv`;
 export const getInventoryCsvUrl = () => `${API_BASE_URL}/api/reports/export/inventory-csv`;
 
