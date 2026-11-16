@@ -38,6 +38,17 @@ class PurchaseCreate(BaseModel):
     items: List[PurchaseItemCreate] = Field(..., min_length=1)
 
 
+class VerifiedInventoryItem(BaseModel):
+    medicine_id: int
+    medicine_name: str
+    batch_number: str
+    quantity_added: int
+    batch_available_quantity: int
+    total_medicine_stock: int
+    previous_medicine_stock: int
+    is_verified: bool = True
+
+
 class PurchaseOut(BaseModel):
     id: int
     invoice_number: str
@@ -52,5 +63,6 @@ class PurchaseOut(BaseModel):
     supplier: Optional[SupplierOut] = None
     user: Optional[UserOut] = None
     items: List[PurchaseItemOut] = []
+    verified_inventory: Optional[List[VerifiedInventoryItem]] = None
 
     model_config = ConfigDict(from_attributes=True)
