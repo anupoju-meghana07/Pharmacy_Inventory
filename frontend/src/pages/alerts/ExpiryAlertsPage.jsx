@@ -10,7 +10,9 @@ import {
   RefreshCw,
   CheckCircle2,
   Boxes,
-  ShieldAlert
+  ShieldAlert,
+  Clock,
+  Filter
 } from 'lucide-react';
 
 export default function ExpiryAlertsPage() {
@@ -22,8 +24,16 @@ export default function ExpiryAlertsPage() {
   const [pageSize] = useState(15);
   const [selectedFilter, setSelectedFilter] = useState(''); // '', 'expired', 'near_expiry'
   const [isResolvedFilter, setIsResolvedFilter] = useState('false');
+  const [nearExpiryDays, setNearExpiryDays] = useState(90); // Configurable threshold
   const [isLoading, setIsLoading] = useState(true);
   const [isScanning, setIsScanning] = useState(false);
+
+  // Metrics summary
+  const [metrics, setMetrics] = useState({
+    expired: 0,
+    nearExpiry: 0,
+    resolved: 0
+  });
 
   const fetchExpiryAlerts = async () => {
     setIsLoading(true);
@@ -35,12 +45,17 @@ export default function ExpiryAlertsPage() {
         is_resolved: isResolvedFilter === 'all' ? undefined : isResolvedFilter === 'true',
       };
       const res = await getAlerts(params);
-      // Filter out low stock alerts from this page
       const expiryOnly = (res.items || []).filter(
         (a) => a.alert_type === 'near_expiry' || a.alert_type === 'expired'
       );
       setAlerts(expiryOnly);
       setTotalItems(res.total || 0);
+
+      // Compute quick metrics from batch data
+      const expCount = expiryOnly.filter(a => a.alert_type === 'expired' && !a.is_resolved).length;
+      const nearCount = expiryOnly.filter(a => a.alert_type === 'near_expiry' && !a.is_resolved).length;
+      const resCount = expiryOnly.filter(a => a.is_resolved).length;
+      setMetrics({ expired: expCount, nearExpiry: nearCount, resolved: resCount });
     } catch {
       showToast('Error loading expiry alerts', 'error');
     } finally {
@@ -55,8 +70,11 @@ export default function ExpiryAlertsPage() {
   const handleScan = async () => {
     setIsScanning(true);
     try {
-      const res = await scanAlerts(90);
-      showToast(`Scan complete: ${res.new_alerts_registered} new alerts identified.`, 'success');
+      const res = await scanAlerts(Number(nearExpiryDays));
+      showToast(
+        `Scan complete (${nearExpiryDays}d threshold): ${res.new_alerts_registered} new alerts registered. Total active: ${res.total_active_alerts}.`,
+        'success'
+      );
       fetchExpiryAlerts();
     } catch {
       showToast('Scan execution failed.', 'error');
@@ -93,18 +111,79 @@ export default function ExpiryAlertsPage() {
             Medicine Expiry & Quarantine Management
           </h1>
           <p className="text-xs text-slate-600 mt-0.5">
-            Identify near-expiry inventory approaching the 90/60/30 day threshold and quarantine expired batches to prevent sales.
+            Identify near-expiry inventory approaching your configured shelf-life threshold and quarantine expired batches to prevent sales.
           </p>
         </div>
 
-        <button
-          onClick={handleScan}
-          disabled={isScanning}
-          className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer self-start md:self-auto"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`} />
-          <span>Scan All Batches Now</span>
-        </button>
+        {/* Configurable Threshold Scanner Controls */}
+        <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
+          <div className="flex items-center space-x-1.5 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
+            <Clock className="w-3.5 h-3.5 text-slate-500" />
+            <span className="text-xs text-slate-600 font-medium">Threshold:</span>
+            <select
+              value={nearExpiryDays}
+              onChange={(e) => setNearExpiryDays(Number(e.target.value))}
+              className="bg-transparent text-xs font-bold text-slate-900 focus:outline-none cursor-pointer"
+            >
+              <option value={30}>30 Days (Urgent)</option>
+              <option value={60}>60 Days (2 Months)</option>
+              <option value={90}>90 Days (Quarterly)</option>
+              <option value={180}>180 Days (Half-Year)</option>
+              <option value={365}>365 Days (1 Year)</option>
+            </select>
+          </div>
+
+          <button
+            onClick={handleScan}
+            disabled={isScanning}
+            className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`} />
+            <span>Scan Batches Now</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Metrics Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className="w-9 h-9 rounded-lg bg-rose-600 text-white flex items-center justify-center font-bold">
+              <Skull className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xl font-bold text-rose-950">{metrics.expired}</div>
+              <div className="text-[11px] font-semibold text-rose-700 uppercase">Expired (Quarantine Required)</div>
+            </div>
+          </div>
+          <span className="text-[10px] bg-rose-200 text-rose-800 font-bold px-2 py-0.5 rounded">Critical</span>
+        </div>
+
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className="w-9 h-9 rounded-lg bg-amber-500 text-white flex items-center justify-center font-bold">
+              <CalendarClock className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xl font-bold text-amber-950">{metrics.nearExpiry}</div>
+              <div className="text-[11px] font-semibold text-amber-700 uppercase">Near Expiry (&lt;{nearExpiryDays} Days)</div>
+            </div>
+          </div>
+          <span className="text-[10px] bg-amber-200 text-amber-800 font-bold px-2 py-0.5 rounded">Action Needed</span>
+        </div>
+
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xl font-bold text-emerald-950">{metrics.resolved}</div>
+              <div className="text-[11px] font-semibold text-emerald-700 uppercase">Resolved / Quarantined</div>
+            </div>
+          </div>
+          <span className="text-[10px] bg-emerald-200 text-emerald-800 font-bold px-2 py-0.5 rounded">Audited</span>
+        </div>
       </div>
 
       {/* Filter Bar */}
@@ -119,8 +198,8 @@ export default function ExpiryAlertsPage() {
             className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50/50"
           >
             <option value="">All Expiry Alerts</option>
-            <option value="near_expiry">Near Expiry (&lt;90 Days)</option>
-            <option value="expired">Expired Batches</option>
+            <option value="near_expiry">Near Expiry Only</option>
+            <option value="expired">Expired Batches Only</option>
           </select>
         </div>
 
@@ -222,6 +301,7 @@ export default function ExpiryAlertsPage() {
           </table>
         </div>
 
+        {/* Pagination */}
         <Pagination
           page={page}
           totalPages={totalPages}
