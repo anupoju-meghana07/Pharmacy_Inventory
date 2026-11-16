@@ -628,7 +628,7 @@ export default function SalesPage() {
         maxWidth="max-w-md"
       >
         {completedSale && (
-          <div className="space-y-4 text-xs font-sans">
+          <div id="printable-receipt" className="space-y-4 text-xs font-sans bg-white p-2">
             {/* Header / Pharmacy Info */}
             <div className="text-center pb-3 border-b border-dashed border-slate-300">
               <h3 className="font-extrabold text-slate-900 text-sm">PHARMAFLOW PHARMACY</h3>
@@ -661,9 +661,11 @@ export default function SalesPage() {
                     <tr key={item.id}>
                       <td className="py-1">
                         <div className="font-bold text-slate-900">
-                          {medicines.find((m) => m.id === item.medicine_id)?.name || `Med #${item.medicine_id}`}
+                          {item.medicine_name || medicines.find((m) => m.id === item.medicine_id)?.name || `Med #${item.medicine_id}`}
                         </div>
-                        <div className="text-[10px] text-slate-400 font-mono">Lot #{item.batch_id}</div>
+                        <div className="text-[10px] text-slate-500 font-mono">
+                          Batch: {item.batch_number || `Lot #${item.batch_id}`}
+                        </div>
                       </td>
                       <td className="py-1 text-center font-bold">{item.quantity}</td>
                       <td className="py-1 text-right font-mono">${Number(item.unit_price).toFixed(2)}</td>
@@ -694,11 +696,11 @@ export default function SalesPage() {
             </div>
 
             {/* Action Buttons */}
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+            <div className="flex items-center justify-between pt-3 border-t border-slate-100 no-print">
               <button
                 type="button"
                 onClick={() => setCompletedSale(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold cursor-pointer"
               >
                 Close
               </button>

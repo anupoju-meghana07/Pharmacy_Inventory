@@ -1,5 +1,6 @@
 import enum
 from datetime import datetime
+from typing import Optional
 from sqlalchemy import Column, Integer, String, Text, DateTime, Numeric, ForeignKey, Enum, CheckConstraint
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -71,3 +72,11 @@ class SaleItem(Base):
     sale = relationship("Sale", back_populates="items")
     medicine = relationship("Medicine", back_populates="sale_items")
     batch = relationship("Batch", back_populates="sale_items")
+
+    @property
+    def medicine_name(self) -> Optional[str]:
+        return self.medicine.name if self.medicine else None
+
+    @property
+    def batch_number(self) -> Optional[str]:
+        return self.batch.batch_number if self.batch else None

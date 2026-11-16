@@ -26,6 +26,8 @@ class PurchaseItemOut(BaseModel):
     unit_cost: Decimal
     total_cost: Decimal
     created_at: datetime
+    medicine_name: Optional[str] = None
+    batch_number: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

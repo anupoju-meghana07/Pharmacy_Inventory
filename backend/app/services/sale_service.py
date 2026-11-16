@@ -212,6 +212,8 @@ def process_sale_transaction(db: Session, sale_in: SaleCreate, current_user: Use
                     )
                     db.add(sm)
 
+            db.flush()
+
             # Check for low-stock condition after sale
             remaining_med_stock = db.query(func.coalesce(func.sum(Batch.available_quantity), 0)).filter(
                 Batch.medicine_id == med.id,
