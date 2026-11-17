@@ -5,61 +5,216 @@ from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc, asc
 from app.models.sale import Sale, SaleItem, SaleStatus
-from app.models.purchase import Purchase
+from app.models.purchase import Purchase, PurchaseItem, PurchaseStatus
 from app.models.medicine import Medicine
 from app.models.batch import Batch
 from app.models.supplier import Supplier
+from app.models.category import Category
 
 
-def get_sales_analytics(db: Session, days: int = 30) -> Dict[str, Any]:
-    """Generates sales aggregations, daily trends, and revenue metrics."""
+def get_sales_analytics(
+    db: Session,
+    days: int = 30,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None
+) -> Dict[str, Any]:
+    """
+    Generates multi-timeframe sales analytics (Daily, Weekly, Monthly, Custom)
+    reconciled against actual MySQL sales records.
+    """
     today = date.today()
-    start_date = today - timedelta(days=days)
+    if start_date and end_date:
+        filter_start = start_date
+        filter_end = end_date
+    else:
+        filter_start = today - timedelta(days=days)
+        filter_end = today
 
-    sales_query = db.query(Sale).filter(
+    # Base query for selected period
+    period_query = db.query(Sale).filter(
         Sale.status == SaleStatus.COMPLETED,
-        Sale.sale_date >= start_date
+        func.date(Sale.sale_date) >= filter_start,
+        func.date(Sale.sale_date) <= filter_end
     )
 
-    total_sales_count = sales_query.count()
+    total_invoices = period_query.count()
     total_revenue = db.query(func.coalesce(func.sum(Sale.total_amount), 0.0)).filter(
         Sale.status == SaleStatus.COMPLETED,
-        Sale.sale_date >= start_date
+        func.date(Sale.sale_date) >= filter_start,
+        func.date(Sale.sale_date) <= filter_end
     ).scalar()
 
-    # Today's sales
-    today_sales_count = db.query(Sale).filter(
+    # 1. Daily Sales (Today)
+    today_invoices = db.query(Sale).filter(
         Sale.status == SaleStatus.COMPLETED,
         func.date(Sale.sale_date) == today
     ).count()
-
     today_revenue = db.query(func.coalesce(func.sum(Sale.total_amount), 0.0)).filter(
         Sale.status == SaleStatus.COMPLETED,
         func.date(Sale.sale_date) == today
     ).scalar()
 
-    # Daily aggregation for charts
+    # 2. Weekly Sales (Past 7 Days)
+    week_start = today - timedelta(days=7)
+    week_invoices = db.query(Sale).filter(
+        Sale.status == SaleStatus.COMPLETED,
+        func.date(Sale.sale_date) >= week_start
+    ).count()
+    week_revenue = db.query(func.coalesce(func.sum(Sale.total_amount), 0.0)).filter(
+        Sale.status == SaleStatus.COMPLETED,
+        func.date(Sale.sale_date) >= week_start
+    ).scalar()
+
+    # 3. Monthly Sales (Past 30 Days)
+    month_start = today - timedelta(days=30)
+    month_invoices = db.query(Sale).filter(
+        Sale.status == SaleStatus.COMPLETED,
+        func.date(Sale.sale_date) >= month_start
+    ).count()
+    month_revenue = db.query(func.coalesce(func.sum(Sale.total_amount), 0.0)).filter(
+        Sale.status == SaleStatus.COMPLETED,
+        func.date(Sale.sale_date) >= month_start
+    ).scalar()
+
+    # Daily aggregation timeline for Recharts
     daily_records = db.query(
-        func.date(Sale.sale_date).label("date"),
-        func.count(Sale.id).label("invoices"),
-        func.coalesce(func.sum(Sale.total_amount), 0.0).label("revenue")
+        func.date(Sale.sale_date).label("sale_day"),
+        func.count(Sale.id).label("invoices_count"),
+        func.coalesce(func.sum(Sale.total_amount), 0.0).label("revenue_sum")
     ).filter(
         Sale.status == SaleStatus.COMPLETED,
-        Sale.sale_date >= start_date
-    ).group_by(func.date(Sale.sale_date)).order_by(asc("date")).all()
+        func.date(Sale.sale_date) >= filter_start,
+        func.date(Sale.sale_date) <= filter_end
+    ).group_by(func.date(Sale.sale_date)).order_by(asc("sale_day")).all()
 
     daily_chart = [
-        {"date": str(rec.date), "invoices": int(rec.invoices), "revenue": round(float(rec.revenue), 2)}
+        {
+            "date": str(rec.sale_day),
+            "invoices": int(rec.invoices_count),
+            "revenue": round(float(rec.revenue_sum), 2)
+        }
         for rec in daily_records
     ]
 
+    # Payment Methods Breakdown
+    payment_records = db.query(
+        Sale.payment_method,
+        func.count(Sale.id).label("tx_count"),
+        func.coalesce(func.sum(Sale.total_amount), 0.0).label("method_revenue")
+    ).filter(
+        Sale.status == SaleStatus.COMPLETED,
+        func.date(Sale.sale_date) >= filter_start,
+        func.date(Sale.sale_date) <= filter_end
+    ).group_by(Sale.payment_method).all()
+
+    payment_breakdown = [
+        {
+            "method": rec.payment_method.value if hasattr(rec.payment_method, "value") else str(rec.payment_method),
+            "transactions": int(rec.tx_count),
+            "revenue": round(float(rec.method_revenue), 2)
+        }
+        for rec in payment_records
+    ]
+
     return {
-        "period_days": days,
-        "total_invoices": total_sales_count,
+        "start_date": str(filter_start),
+        "end_date": str(filter_end),
+        "period_days": (filter_end - filter_start).days,
+        "total_invoices": total_invoices,
         "total_revenue": round(float(total_revenue), 2),
-        "today_invoices": today_sales_count,
-        "today_revenue": round(float(today_revenue), 2),
-        "daily_trend": daily_chart
+        "today": {
+            "invoices": today_invoices,
+            "revenue": round(float(today_revenue), 2)
+        },
+        "weekly": {
+            "invoices": week_invoices,
+            "revenue": round(float(week_revenue), 2)
+        },
+        "monthly": {
+            "invoices": month_invoices,
+            "revenue": round(float(month_revenue), 2)
+        },
+        "daily_trend": daily_chart,
+        "payment_methods": payment_breakdown
+    }
+
+
+def get_purchase_analytics(
+    db: Session,
+    days: int = 30,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None
+) -> Dict[str, Any]:
+    """
+    Generates purchase intake analytics, procurement spend history,
+    and supplier expenditure distribution.
+    """
+    today = date.today()
+    if start_date and end_date:
+        filter_start = start_date
+        filter_end = end_date
+    else:
+        filter_start = today - timedelta(days=days)
+        filter_end = today
+
+    period_query = db.query(Purchase).filter(
+        func.date(Purchase.purchase_date) >= filter_start,
+        func.date(Purchase.purchase_date) <= filter_end
+    )
+
+    total_orders = period_query.count()
+    total_spend = db.query(func.coalesce(func.sum(Purchase.total_amount), 0.0)).filter(
+        func.date(Purchase.purchase_date) >= filter_start,
+        func.date(Purchase.purchase_date) <= filter_end
+    ).scalar()
+
+    # Daily purchase expenditure timeline
+    daily_purchases = db.query(
+        func.date(Purchase.purchase_date).label("p_date"),
+        func.count(Purchase.id).label("p_orders"),
+        func.coalesce(func.sum(Purchase.total_amount), 0.0).label("p_spend")
+    ).filter(
+        func.date(Purchase.purchase_date) >= filter_start,
+        func.date(Purchase.purchase_date) <= filter_end
+    ).group_by(func.date(Purchase.purchase_date)).order_by(asc("p_date")).all()
+
+    daily_chart = [
+        {
+            "date": str(rec.p_date),
+            "orders": int(rec.p_orders),
+            "spend": round(float(rec.p_spend), 2)
+        }
+        for rec in daily_purchases
+    ]
+
+    # Supplier spend breakdown
+    sup_records = db.query(
+        Supplier.id,
+        Supplier.name,
+        func.count(Purchase.id).label("orders_count"),
+        func.coalesce(func.sum(Purchase.total_amount), 0.0).label("spend_sum")
+    ).join(Purchase, Supplier.id == Purchase.supplier_id).filter(
+        func.date(Purchase.purchase_date) >= filter_start,
+        func.date(Purchase.purchase_date) <= filter_end
+    ).group_by(Supplier.id, Supplier.name).order_by(desc("spend_sum")).limit(10).all()
+
+    supplier_spend = [
+        {
+            "supplier_id": rec.id,
+            "supplier_name": rec.name,
+            "orders_count": int(rec.orders_count),
+            "spend": round(float(rec.spend_sum), 2)
+        }
+        for rec in sup_records
+    ]
+
+    return {
+        "start_date": str(filter_start),
+        "end_date": str(filter_end),
+        "total_orders": total_orders,
+        "total_spend": round(float(total_spend), 2),
+        "daily_trend": daily_chart,
+        "top_suppliers": supplier_spend
     }
 
 
@@ -107,6 +262,60 @@ def get_medicine_movement_velocity(db: Session, limit: int = 10) -> Dict[str, An
     }
 
 
+def get_suppliers_performance_report(db: Session) -> List[Dict[str, Any]]:
+    """Cross-supplier performance evaluation across procurement, active stock, and expired batches."""
+    today = date.today()
+    suppliers = db.query(Supplier).filter(Supplier.is_active == True).all()
+    report = []
+
+    for sup in suppliers:
+        # Purchase totals
+        purch_stats = db.query(
+            func.count(Purchase.id).label("orders_count"),
+            func.coalesce(func.sum(Purchase.total_amount), 0.0).label("total_spent")
+        ).filter(Purchase.supplier_id == sup.id).first()
+
+        orders_count = int(purch_stats.orders_count) if purch_stats else 0
+        total_spent = float(purch_stats.total_spent) if purch_stats else 0.0
+
+        # Batches supplied
+        batches_count = db.query(Batch).filter(Batch.supplier_id == sup.id).count()
+
+        # Active stock units currently available
+        active_units = db.query(func.coalesce(func.sum(Batch.available_quantity), 0)).filter(
+            Batch.supplier_id == sup.id,
+            Batch.is_active == True,
+            Batch.available_quantity > 0,
+            Batch.expiry_date > today
+        ).scalar()
+
+        # Expired batches count
+        expired_count = db.query(Batch).filter(
+            Batch.supplier_id == sup.id,
+            Batch.available_quantity > 0,
+            Batch.expiry_date <= today
+        ).count()
+
+        report.append({
+            "supplier_id": sup.id,
+            "supplier_name": sup.name,
+            "contact_person": sup.contact_person or "—",
+            "phone": sup.phone,
+            "email": sup.email or "—",
+            "total_orders": orders_count,
+            "total_spend": round(total_spent, 2),
+            "batches_supplied": batches_count,
+            "active_stock_units": int(active_units),
+            "expired_batches_count": expired_count
+        })
+
+    # Sort descending by total spend
+    report.sort(key=lambda s: s["total_spend"], reverse=True)
+    return report
+
+
+# --- CSV EXPORT GENERATORS ---
+
 def generate_sales_csv(db: Session, start_date: Optional[date] = None, end_date: Optional[date] = None) -> str:
     """Generates CSV string of sales transactions."""
     query = db.query(Sale).filter(Sale.status == SaleStatus.COMPLETED)
@@ -150,14 +359,16 @@ def generate_inventory_csv(db: Session) -> str:
     writer.writerow([
         "Medicine Name", "Batch Number", "Category", "Supplier",
         "Mfg Date", "Expiry Date", "Available Qty", "Initial Qty",
-        "Purchase Price", "Selling Price", "Valuation (Purchase)"
+        "Purchase Price", "Selling Price", "Valuation (Purchase)", "Status"
     ])
 
+    today = date.today()
     for b in batches:
         med_name = b.medicine.name if b.medicine else ""
         cat_name = b.medicine.category.name if b.medicine and b.medicine.category else ""
         sup_name = b.supplier.name if b.supplier else "N/A"
         val = float(b.available_quantity) * float(b.purchase_price)
+        status_label = "EXPIRED" if b.expiry_date <= today else "NEAR EXPIRY" if (b.expiry_date - today).days <= 90 else "ACTIVE"
 
         writer.writerow([
             med_name,
@@ -170,7 +381,67 @@ def generate_inventory_csv(db: Session) -> str:
             b.initial_quantity,
             f"{float(b.purchase_price):.2f}",
             f"{float(b.selling_price):.2f}",
-            f"{val:.2f}"
+            f"{val:.2f}",
+            status_label
+        ])
+
+    return output.getvalue()
+
+
+def generate_purchases_csv(db: Session, start_date: Optional[date] = None, end_date: Optional[date] = None) -> str:
+    """Generates CSV string of purchase orders and vendor expenditures."""
+    query = db.query(Purchase)
+    if start_date:
+        query = query.filter(func.date(Purchase.purchase_date) >= start_date)
+    if end_date:
+        query = query.filter(func.date(Purchase.purchase_date) <= end_date)
+
+    purchases = query.order_by(Purchase.purchase_date.desc()).all()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Invoice Number", "Purchase Date", "Supplier Name", "Items Count",
+        "Total Amount", "Status", "Notes"
+    ])
+
+    for p in purchases:
+        sup_name = p.supplier.name if p.supplier else f"Supplier #{p.supplier_id}"
+        writer.writerow([
+            p.invoice_number,
+            p.purchase_date.strftime("%Y-%m-%d %H:%M:%S") if p.purchase_date else "",
+            sup_name,
+            len(p.items) if p.items else 0,
+            f"{float(p.total_amount):.2f}",
+            p.status.value if hasattr(p.status, "value") else str(p.status),
+            p.notes or ""
+        ])
+
+    return output.getvalue()
+
+
+def generate_suppliers_csv(db: Session) -> str:
+    """Generates CSV string of supplier performance metrics."""
+    data = get_suppliers_performance_report(db)
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Supplier ID", "Supplier Name", "Contact Person", "Phone", "Email",
+        "Total Orders", "Total Spend ($)", "Batches Supplied", "Active Units", "Expired Batches"
+    ])
+
+    for s in data:
+        writer.writerow([
+            s["supplier_id"],
+            s["supplier_name"],
+            s["contact_person"],
+            s["phone"],
+            s["email"],
+            s["total_orders"],
+            f"{s['total_spend']:.2f}",
+            s["batches_supplied"],
+            s["active_stock_units"],
+            s["expired_batches_count"]
         ])
 
     return output.getvalue()

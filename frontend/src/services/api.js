@@ -239,8 +239,24 @@ export const resolveAlert = async (id) => {
 };
 
 // --- REPORTS APIS ---
-export const getSalesAnalytics = async (days = 30) => {
-  const response = await api.get(`/api/reports/sales?days=${days}`);
+export const getSalesAnalytics = async (days = 30, startDate = null, endDate = null) => {
+  const params = { days };
+  if (startDate) params.start_date = startDate;
+  if (endDate) params.end_date = endDate;
+  const response = await api.get('/api/reports/sales', { params });
+  return response.data;
+};
+
+export const getPurchaseAnalytics = async (days = 30, startDate = null, endDate = null) => {
+  const params = { days };
+  if (startDate) params.start_date = startDate;
+  if (endDate) params.end_date = endDate;
+  const response = await api.get('/api/reports/purchases', { params });
+  return response.data;
+};
+
+export const getSuppliersReport = async () => {
+  const response = await api.get('/api/reports/suppliers');
   return response.data;
 };
 
@@ -262,6 +278,24 @@ export const downloadSalesCsv = async (startDate, endDate) => {
 
 export const downloadInventoryCsv = async () => {
   const response = await api.get('/api/reports/export/inventory-csv', {
+    responseType: 'blob',
+  });
+  return response.data;
+};
+
+export const downloadPurchasesCsv = async (startDate, endDate) => {
+  const params = {};
+  if (startDate) params.start_date = startDate;
+  if (endDate) params.end_date = endDate;
+  const response = await api.get('/api/reports/export/purchases-csv', {
+    params,
+    responseType: 'blob',
+  });
+  return response.data;
+};
+
+export const downloadSuppliersCsv = async () => {
+  const response = await api.get('/api/reports/export/suppliers-csv', {
     responseType: 'blob',
   });
   return response.data;

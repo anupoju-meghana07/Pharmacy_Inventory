@@ -32,13 +32,22 @@ def get_inventory_summary(db: Session) -> Dict[str, Any]:
     selling_val = float(active_stock_stats.selling_val) if active_stock_stats else 0.0
     potential_profit = selling_val - purchase_val
 
-    # Near expiry count (< 90 days, available > 0)
+    # Near expiry count & valuation (< near_expiry_days, available > 0)
     near_expiry_count = db.query(Batch).filter(
         Batch.is_active == True,
         Batch.available_quantity > 0,
         Batch.expiry_date > today,
         Batch.expiry_date <= near_expiry_cutoff
     ).count()
+
+    near_expiry_val = db.query(
+        func.coalesce(func.sum(Batch.available_quantity * Batch.purchase_price), 0.0)
+    ).filter(
+        Batch.is_active == True,
+        Batch.available_quantity > 0,
+        Batch.expiry_date > today,
+        Batch.expiry_date <= near_expiry_cutoff
+    ).scalar()
 
     # Expired batches count
     expired_count = db.query(Batch).filter(
@@ -77,6 +86,7 @@ def get_inventory_summary(db: Session) -> Dict[str, Any]:
         "potential_profit": round(potential_profit, 2),
         "low_stock_medicines_count": low_stock_count,
         "near_expiry_batches_count": near_expiry_count,
+        "near_expiry_valuation": round(float(near_expiry_val or 0.0), 2),
         "expired_batches_count": expired_count,
         "expired_inventory_loss": round(float(expired_val or 0.0), 2)
     }
