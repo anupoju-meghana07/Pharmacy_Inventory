@@ -117,6 +117,7 @@ export default function SalesPage() {
             quantity: 1,
             unitPrice,
             fefoBatches,
+            selectedBatchId: null, // null means automatic FEFO allocation
           },
         ]);
       } catch {
@@ -131,12 +132,37 @@ export default function SalesPage() {
       handleRemoveFromCart(idx);
       return;
     }
-    if (newQty > itm.medicine.total_stock) {
-      showToast(`Cannot exceed total available stock (${itm.medicine.total_stock} units).`, 'warning');
+    const maxAllowed = itm.selectedBatchId
+      ? itm.fefoBatches.find((b) => b.id === Number(itm.selectedBatchId))?.available_quantity || itm.medicine.total_stock
+      : itm.medicine.total_stock;
+
+    if (newQty > maxAllowed) {
+      showToast(`Cannot exceed available units (${maxAllowed} units).`, 'warning');
       return;
     }
     const updated = [...cart];
     updated[idx].quantity = newQty;
+    setCart(updated);
+  };
+
+  const handleBatchChange = (idx, batchIdStr) => {
+    const updated = [...cart];
+    const itm = updated[idx];
+    if (!batchIdStr) {
+      // Revert to Auto FEFO
+      itm.selectedBatchId = null;
+      itm.unitPrice = Number(itm.fefoBatches[0]?.selling_price) || 10.0;
+    } else {
+      const bId = Number(batchIdStr);
+      const chosen = itm.fefoBatches.find((b) => b.id === bId);
+      if (chosen) {
+        itm.selectedBatchId = bId;
+        itm.unitPrice = Number(chosen.selling_price) || itm.unitPrice;
+        if (itm.quantity > chosen.available_quantity) {
+          itm.quantity = chosen.available_quantity;
+        }
+      }
+    }
     setCart(updated);
   };
 
@@ -172,6 +198,7 @@ export default function SalesPage() {
         tax: Number(tax) || 0,
         items: cart.map((itm) => ({
           medicine_id: itm.medicine.id,
+          batch_id: itm.selectedBatchId ? Number(itm.selectedBatchId) : undefined,
           quantity: itm.quantity,
           unit_price: itm.unitPrice,
         })),
@@ -386,10 +413,26 @@ export default function SalesPage() {
                         </div>
                       </div>
 
-                      {/* FEFO Batch Transparency Preview */}
+                      {/* FEFO Batch Transparency & Manual Override */}
                       {item.fefoBatches && item.fefoBatches.length > 0 && (
-                        <div className="text-[10px] text-slate-500 bg-emerald-50/60 p-1.5 rounded-lg border border-emerald-100">
-                          FEFO Batch: <strong className="font-mono text-emerald-900">{item.fefoBatches[0].batch_number}</strong> (Exp: {item.fefoBatches[0].expiry_date})
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                            Batch Allocation (FEFO)
+                          </label>
+                          <select
+                            value={item.selectedBatchId || ''}
+                            onChange={(e) => handleBatchChange(idx, e.target.value)}
+                            className="w-full text-[11px] font-mono px-2 py-1 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          >
+                            <option value="">
+                              ⚡ Auto FEFO: {item.fefoBatches[0].batch_number} (Exp: {item.fefoBatches[0].expiry_date})
+                            </option>
+                            {item.fefoBatches.map((b) => (
+                              <option key={b.id} value={b.id}>
+                                Batch #{b.batch_number} • Exp {b.expiry_date} • {b.available_quantity} avail • ${Number(b.selling_price).toFixed(2)}
+                              </option>
+                            ))}
+                          </select>
                         </div>
                       )}
                     </div>
