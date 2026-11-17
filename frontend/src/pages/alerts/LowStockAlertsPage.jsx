@@ -40,6 +40,7 @@ export default function LowStockAlertsPage() {
   const [isResolvedFilter, setIsResolvedFilter] = useState('false'); // 'false', 'true', 'all'
 
   // Global State
+  const [nearExpiryDays, setNearExpiryDays] = useState(90);
   const [isLoading, setIsLoading] = useState(true);
   const [isScanning, setIsScanning] = useState(false);
 
@@ -136,9 +137,9 @@ export default function LowStockAlertsPage() {
   const handleScan = async () => {
     setIsScanning(true);
     try {
-      const res = await scanAlerts(90);
+      const res = await scanAlerts(Number(nearExpiryDays));
       showToast(
-        `Threshold scan complete: ${res.new_alerts_registered} new alerts registered. Total active: ${res.total_active_alerts}.`,
+        `Threshold scan complete (${nearExpiryDays}d near-expiry): ${res.new_alerts_registered} new alerts registered. Total active: ${res.total_active_alerts}.`,
         'success'
       );
       fetchMetrics();
@@ -188,7 +189,23 @@ export default function LowStockAlertsPage() {
           </p>
         </div>
 
-        <div className="flex items-center space-x-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center space-x-1.5 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
+            <Clock className="w-3.5 h-3.5 text-slate-500" />
+            <span className="text-xs text-slate-600 font-medium">Near Expiry:</span>
+            <select
+              value={nearExpiryDays}
+              onChange={(e) => setNearExpiryDays(Number(e.target.value))}
+              className="bg-transparent text-xs font-bold text-slate-900 focus:outline-none cursor-pointer"
+            >
+              <option value={30}>30 Days</option>
+              <option value={60}>60 Days</option>
+              <option value={90}>90 Days</option>
+              <option value={180}>180 Days</option>
+              <option value={365}>365 Days</option>
+            </select>
+          </div>
+
           <button
             onClick={handleScan}
             disabled={isScanning}
