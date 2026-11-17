@@ -159,6 +159,7 @@ def scan_and_generate_alerts(db: Session, near_expiry_days: int = 90) -> Dict[st
     low_stock_count = db.query(Alert).filter(Alert.is_resolved == False, Alert.alert_type.in_([AlertType.LOW_STOCK, AlertType.OUT_OF_STOCK])).count()
 
     return {
+        "status": "success",
         "new_alerts_registered": new_alerts_count,
         "total_active_alerts": total_active,
         "near_expiry_count": near_expiry_count,

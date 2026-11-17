@@ -88,7 +88,8 @@ def get_stock_movements(
     limit: int = 50,
     medicine_id: Optional[int] = None,
     batch_id: Optional[int] = None,
-    movement_type: Optional[MovementType] = None
+    movement_type: Optional[MovementType] = None,
+    reference_id: Optional[str] = None
 ) -> Tuple[List[StockMovement], int]:
     """Retrieves immutable audit ledger of stock movements."""
     query = db.query(StockMovement)
@@ -98,6 +99,8 @@ def get_stock_movements(
         query = query.filter(StockMovement.batch_id == batch_id)
     if movement_type:
         query = query.filter(StockMovement.movement_type == movement_type)
+    if reference_id:
+        query = query.filter(StockMovement.reference_id == reference_id)
 
     total = query.count()
     items = query.order_by(StockMovement.created_at.desc()).offset(skip).limit(limit).all()

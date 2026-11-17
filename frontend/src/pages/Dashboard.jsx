@@ -5,7 +5,8 @@ import {
   getSalesAnalytics,
   getSales,
   getAlerts,
-  scanAlerts
+  scanAlerts,
+  resolveAlert
 } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import StatCard from '../components/common/StatCard';
@@ -84,6 +85,17 @@ export default function Dashboard() {
       showToast('Alert scanning failed.', 'error');
     } finally {
       setIsScanning(false);
+    }
+  };
+
+  const handleQuickResolve = async (e, alertId) => {
+    e.stopPropagation();
+    try {
+      await resolveAlert(alertId);
+      showToast('Alert marked as resolved.', 'success');
+      fetchDashboardData();
+    } catch {
+      showToast('Failed to resolve alert.', 'error');
     }
   };
 
@@ -273,13 +285,21 @@ export default function Dashboard() {
           <div>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-bold text-slate-900">Urgent Alerts</h3>
-              <button
-                onClick={() => navigate('/alerts/expiry')}
-                className="text-xs text-emerald-600 font-semibold hover:underline flex items-center space-x-1"
-              >
-                <span>View All</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex items-center space-x-2 text-xs">
+                <button
+                  onClick={() => navigate('/alerts/low-stock')}
+                  className="text-amber-600 font-semibold hover:underline"
+                >
+                  Low Stock
+                </button>
+                <span className="text-slate-300">•</span>
+                <button
+                  onClick={() => navigate('/alerts/expiry')}
+                  className="text-emerald-600 font-semibold hover:underline"
+                >
+                  Expiry
+                </button>
+              </div>
             </div>
 
             <div className="space-y-3">
@@ -287,19 +307,35 @@ export default function Dashboard() {
                 urgentAlerts.map((alert) => (
                   <div
                     key={alert.id}
-                    className={`p-3 rounded-xl border text-xs leading-relaxed ${
+                    onClick={() => {
+                      if (alert.alert_type === 'low_stock' || alert.alert_type === 'out_of_stock') {
+                        navigate('/alerts/low-stock');
+                      } else {
+                        navigate('/alerts/expiry');
+                      }
+                    }}
+                    className={`p-3 rounded-xl border text-xs leading-relaxed cursor-pointer hover:shadow-xs transition-all ${
                       alert.severity === 'critical'
-                        ? 'bg-rose-50/70 border-rose-200 text-rose-900'
-                        : 'bg-amber-50/70 border-amber-200 text-amber-900'
+                        ? 'bg-rose-50/70 border-rose-200 text-rose-900 hover:bg-rose-100/60'
+                        : 'bg-amber-50/70 border-amber-200 text-amber-900 hover:bg-amber-100/60'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-bold uppercase tracking-wide text-[10px]">
                         {alert.alert_type.replace('_', ' ')}
                       </span>
-                      <span className="text-[10px] opacity-70">
-                        {new Date(alert.created_at).toLocaleDateString()}
-                      </span>
+                      <div className="flex items-center space-x-2">
+                        <span className="text-[10px] opacity-70">
+                          {new Date(alert.created_at).toLocaleDateString()}
+                        </span>
+                        <button
+                          onClick={(e) => handleQuickResolve(e, alert.id)}
+                          title="Acknowledge & Resolve Alert"
+                          className="p-1 rounded-md bg-white/80 hover:bg-white text-slate-600 hover:text-emerald-600 shadow-2xs transition-colors cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        </button>
+                      </div>
                     </div>
                     <p className="font-medium">{alert.message}</p>
                   </div>

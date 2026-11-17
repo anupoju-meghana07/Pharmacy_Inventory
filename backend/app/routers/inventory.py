@@ -29,6 +29,7 @@ def list_stock_movements(
     medicine_id: Optional[int] = Query(None),
     batch_id: Optional[int] = Query(None),
     movement_type: Optional[MovementType] = Query(None),
+    reference_id: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
     """
@@ -42,7 +43,8 @@ def list_stock_movements(
         limit=page_size,
         medicine_id=medicine_id,
         batch_id=batch_id,
-        movement_type=movement_type
+        movement_type=movement_type,
+        reference_id=reference_id
     )
 
     enriched: list[StockMovementOut] = []

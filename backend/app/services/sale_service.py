@@ -222,20 +222,35 @@ def process_sale_transaction(db: Session, sale_in: SaleCreate, current_user: Use
                 Batch.expiry_date > today
             ).scalar()
 
-            if int(remaining_med_stock) <= med.reorder_threshold:
-                # Add alert if unresolved alert doesn't already exist
+            avail_qty = int(remaining_med_stock)
+            if avail_qty <= med.reorder_threshold:
+                target_type = AlertType.OUT_OF_STOCK if avail_qty == 0 else AlertType.LOW_STOCK
+                target_sev = AlertSeverity.CRITICAL if avail_qty == 0 else AlertSeverity.WARNING
+                target_msg = (
+                    f"CRITICAL: '{med.name}' is completely OUT OF STOCK! Immediate reorder required."
+                    if avail_qty == 0
+                    else f"Stock low for '{med.name}': {avail_qty} remaining (Reorder threshold: {med.reorder_threshold})."
+                )
+
+                # Add alert if unresolved alert doesn't already exist, or update in-place to avoid duplicate
                 existing_alert = db.query(Alert).filter(
                     Alert.medicine_id == med.id,
-                    Alert.alert_type == AlertType.LOW_STOCK,
+                    Alert.alert_type.in_([AlertType.LOW_STOCK, AlertType.OUT_OF_STOCK]),
                     Alert.is_resolved == False
                 ).first()
-                if not existing_alert:
+
+                if existing_alert:
+                    existing_alert.alert_type = target_type
+                    existing_alert.severity = target_sev
+                    existing_alert.message = target_msg
+                else:
                     db.add(
                         Alert(
-                            alert_type=AlertType.LOW_STOCK,
-                            severity=AlertSeverity.WARNING,
+                            alert_type=target_type,
+                            severity=target_sev,
                             medicine_id=med.id,
-                            message=f"Stock low for '{med.name}': {remaining_med_stock} remaining (Reorder threshold: {med.reorder_threshold})."
+                            message=target_msg,
+                            is_resolved=False
                         )
                     )
 
