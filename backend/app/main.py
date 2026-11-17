@@ -27,11 +27,16 @@ app = FastAPI(
 )
 
 # Configure CORS
-origins = [
+default_origins = [
+    "http://localhost",
+    "http://127.0.0.1",
+    "http://localhost:80",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:3000",
 ]
+env_origins = os.getenv("CORS_ORIGINS", "").split(",")
+origins = list(set([o.strip() for o in default_origins + env_origins if o.strip()]))
 
 app.add_middleware(
     CORSMiddleware,

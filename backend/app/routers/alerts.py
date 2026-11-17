@@ -7,7 +7,9 @@ from app.models.user import User
 from app.models.alert import AlertType, AlertSeverity
 from app.schemas.alert import AlertOut
 from app.schemas.common import PaginatedResponse, MessageResponse
-from app.services.alert_service import scan_and_generate_alerts, get_alerts, resolve_alert
+from app.services.alert_service import (
+    scan_and_generate_alerts, get_alerts, resolve_alert, get_alerts_summary
+)
 from app.services.auth_deps import require_pharmacist_or_admin
 
 router = APIRouter(prefix="/api/alerts", tags=["Alerts & Notifications"])
@@ -40,6 +42,14 @@ def list_alerts(
         "page_size": page_size,
         "total_pages": total_pages
     }
+
+
+@router.get("/summary")
+def read_alerts_summary(
+    db: Session = Depends(get_db)
+) -> Dict[str, Any]:
+    """Returns active alert counts broken down by severity and alert type."""
+    return get_alerts_summary(db)
 
 
 @router.post("/scan")

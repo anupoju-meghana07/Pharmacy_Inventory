@@ -3,6 +3,7 @@ from typing import Optional, Dict, Any, List
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.services.inventory_service import get_inventory_summary
 from app.services.report_service import (
     get_sales_analytics,
     get_purchase_analytics,
@@ -54,6 +55,14 @@ def read_suppliers_report(
 ) -> List[Dict[str, Any]]:
     """Returns cross-supplier performance evaluation across procurement, spend, and stock."""
     return get_suppliers_performance_report(db)
+
+
+@router.get("/inventory-valuation")
+def read_inventory_valuation_report(
+    db: Session = Depends(get_db)
+) -> Dict[str, Any]:
+    """Returns real-time inventory valuations, unit totals, near-expiry capital risk, and potential profit."""
+    return get_inventory_summary(db)
 
 
 @router.get("/export/sales-csv")

@@ -219,3 +219,22 @@ def resolve_alert(db: Session, alert_id: int) -> Alert:
         db.commit()
         db.refresh(alert)
     return alert
+
+
+def get_alerts_summary(db: Session) -> Dict[str, Any]:
+    """Calculates active alert counts broken down by type and severity."""
+    total_active = db.query(Alert).filter(Alert.is_resolved == False).count()
+    near_expiry_count = db.query(Alert).filter(Alert.is_resolved == False, Alert.alert_type == AlertType.NEAR_EXPIRY).count()
+    expired_count = db.query(Alert).filter(Alert.is_resolved == False, Alert.alert_type == AlertType.EXPIRED).count()
+    low_stock_count = db.query(Alert).filter(Alert.is_resolved == False, Alert.alert_type.in_([AlertType.LOW_STOCK, AlertType.OUT_OF_STOCK])).count()
+    critical_count = db.query(Alert).filter(Alert.is_resolved == False, Alert.severity == AlertSeverity.CRITICAL).count()
+    warning_count = db.query(Alert).filter(Alert.is_resolved == False, Alert.severity == AlertSeverity.WARNING).count()
+
+    return {
+        "total_active_alerts": total_active,
+        "near_expiry_count": near_expiry_count,
+        "expired_count": expired_count,
+        "low_stock_count": low_stock_count,
+        "critical_count": critical_count,
+        "warning_count": warning_count
+    }
