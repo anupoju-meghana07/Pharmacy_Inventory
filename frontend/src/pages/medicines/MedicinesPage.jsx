@@ -63,7 +63,7 @@ export default function MedicinesPage() {
 
   const fetchCategoriesList = async () => {
     try {
-      const res = await getCategories({ limit: 100, is_active: true });
+      const res = await getCategories({ page_size: 100, is_active: true });
       setCategories(res.items || []);
     } catch {
       showToast('Error loading medicine categories', 'error');

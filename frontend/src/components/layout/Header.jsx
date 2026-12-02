@@ -30,7 +30,7 @@ export default function Header({ setIsSidebarOpen }) {
   }, []);
 
   useEffect(() => {
-    getAlerts({ is_resolved: false, limit: 1 })
+    getAlerts({ is_resolved: false, page_size: 1 })
       .then((res) => setActiveAlertsCount(res.total || 0))
       .catch(() => {});
   }, [location.pathname]);

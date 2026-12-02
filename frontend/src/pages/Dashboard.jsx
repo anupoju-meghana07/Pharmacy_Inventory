@@ -163,8 +163,8 @@ export default function Dashboard() {
         />
         <StatCard
           title="Today's Sales"
-          value={salesAnalytics ? `$${salesAnalytics.today_revenue?.toFixed(2)}` : '...'}
-          subtext={`${salesAnalytics?.today_invoices || 0} completed invoices today`}
+          value={salesAnalytics ? `$${(salesAnalytics.today?.revenue ?? 0).toFixed(2)}` : '...'}
+          subtext={`${salesAnalytics?.today?.invoices || 0} completed invoices today`}
           icon={TrendingUp}
           variant="purple"
           badgeText="Today"

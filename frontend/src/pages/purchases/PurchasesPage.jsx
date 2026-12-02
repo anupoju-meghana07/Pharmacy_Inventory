@@ -84,8 +84,8 @@ export default function PurchasesPage() {
   const fetchDropdowns = async () => {
     try {
       const [medRes, supRes] = await Promise.all([
-        getMedicines({ limit: 200, is_active: true }),
-        getSuppliers({ limit: 100, is_active: true }),
+        getMedicines({ page_size: 200, is_active: true }),
+        getSuppliers({ page_size: 100, is_active: true }),
       ]);
       setMedicines(medRes.items || []);
       setSuppliers(supRes.items || []);

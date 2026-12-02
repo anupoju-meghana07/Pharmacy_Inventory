@@ -21,7 +21,7 @@ def list_alerts(
     page_size: int = Query(50, ge=1, le=200),
     alert_type: Optional[AlertType] = Query(None),
     severity: Optional[AlertSeverity] = Query(None),
-    is_resolved: Optional[bool] = Query(False),
+    is_resolved: Optional[bool] = Query(None),
     db: Session = Depends(get_db)
 ):
     """Lists inventory alerts filtered by severity, alert type, and resolution status."""

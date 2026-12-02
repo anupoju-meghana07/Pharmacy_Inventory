@@ -57,7 +57,7 @@ export default function SalesPage() {
 
   // Fetch available medicines for POS
   useEffect(() => {
-    getMedicines({ limit: 100, is_active: true })
+    getMedicines({ page_size: 100, is_active: true })
       .then((res) => setMedicines(res.items || []))
       .catch(() => showToast('Failed to load medicines for POS', 'error'));
   }, []);
@@ -215,7 +215,7 @@ export default function SalesPage() {
       setTax('0.00');
 
       // Refresh medicine stock counts in the background
-      getMedicines({ limit: 100, is_active: true }).then((res) => setMedicines(res.items || []));
+      getMedicines({ page_size: 100, is_active: true }).then((res) => setMedicines(res.items || []));
     } catch (err) {
       showToast(err.response?.data?.detail || 'Checkout transaction failed.', 'error');
     } finally {
